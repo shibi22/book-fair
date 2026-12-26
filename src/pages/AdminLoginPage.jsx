@@ -55,61 +55,72 @@ export function AdminLoginPage() {
           </p>
         </div>
 
-        {!isSupabaseConfigured && (
-          <div className="p-3.5 rounded-2xl bg-[#FFB000]/20 border border-[#FFB000] text-xs text-[#1F1A24] flex items-start gap-2.5">
-            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#8F0A20]" />
-            <span>
-              <strong>Preview Mode:</strong> No <code>.env</code> Supabase keys detected. Click Sign In to test the Admin tools with local sample data.
-            </span>
+        {!isSupabaseConfigured ? (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-[#FFB000]/20 border border-[#FFB000] text-xs text-[#1F1A24] flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#8F0A20]" />
+              <span>
+                <strong>Preview Mode:</strong> No <code>.env</code> Supabase keys are configured, so no email or password is needed to test the Admin tools.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={loading}
+              className="w-full min-h-[48px] rounded-full bg-[#C8102E] hover:bg-[#8F0A20] text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+              Enter Admin Preview Mode
+            </button>
           </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="admin-email" className="block text-xs font-bold text-[#1F1A24] mb-1">
+                Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="organizer@dyfi-fair.org"
+                className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E8DCCB] bg-[#FFFBF5] text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="admin-password" className="block text-xs font-bold text-[#1F1A24] mb-1">
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E8DCCB] bg-[#FFFBF5] text-sm"
+              />
+            </div>
+
+            {error && (
+              <p className="text-xs font-bold text-[#C8102E]" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full min-h-[48px] rounded-full bg-[#C8102E] hover:bg-[#8F0A20] text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+              {loading ? 'Signing in...' : 'Sign In to Admin'}
+            </button>
+          </form>
         )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="admin-email" className="block text-xs font-bold text-[#1F1A24] mb-1">
-              Email
-            </label>
-            <input
-              id="admin-email"
-              type="email"
-              required={isSupabaseConfigured}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="organizer@dyfi-fair.org"
-              className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E8DCCB] bg-[#FFFBF5] text-sm"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="admin-password" className="block text-xs font-bold text-[#1F1A24] mb-1">
-              Password
-            </label>
-            <input
-              id="admin-password"
-              type="password"
-              required={isSupabaseConfigured}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E8DCCB] bg-[#FFFBF5] text-sm"
-            />
-          </div>
-
-          {error && (
-            <p className="text-xs font-bold text-[#C8102E]" role="alert">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full min-h-[48px] rounded-full bg-[#C8102E] hover:bg-[#8F0A20] text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <LogIn className="w-4 h-4" />
-            {loading ? 'Signing in...' : 'Sign In to Admin'}
-          </button>
-        </form>
       </div>
     </main>
   );
