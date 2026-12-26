@@ -1,0 +1,86 @@
+@import "tailwindcss";
+@import "@fontsource/anek-tamil/600.css";
+@import "@fontsource/anek-tamil/700.css";
+@import "@fontsource/anek-tamil/800.css";
+@import "@fontsource/mukta-malar/400.css";
+@import "@fontsource/mukta-malar/500.css";
+@import "@fontsource/mukta-malar/600.css";
+@import "@fontsource/mukta-malar/700.css";
+
+:root {
+  --color-primary: #C8102E;
+  --color-primary-deep: #8F0A20;
+  --color-bg: #FFFBF5;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F6EFE4;
+  --color-ink: #1F1A24;
+  --color-ink-muted: #5A5260;
+  --color-marigold: #FFB000;
+  --color-teal: #0F7C8C;
+  --color-border: #E8DCCB;
+
+  --font-display: "Anek Tamil", sans-serif;
+  --font-body: "Mukta Malar", sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-body);
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+  }
+
+  body {
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-marigold);
+    outline-offset: 2px;
+  }
+}
+
+/* Tactile book spine texture & subtle paper grain */
+.book-spine-shadow {
+  box-shadow:
+    inset 10px 0 18px -10px rgba(0, 0, 0, 0.45),
+    inset -2px 0 4px rgba(255, 255, 255, 0.25),
+    0 12px 24px -10px rgba(31, 26, 36, 0.25);
+}
+
+.paper-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 4px 20px -6px rgba(31, 26, 36, 0.08);
+}
+
+/* Hide scrollbars on horizontal shelves while keeping keyboard/touch scroll */
+.shelf-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #D5C5B0 transparent;
+}
+.shelf-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.shelf-scroll::-webkit-scrollbar-thumb {
+  background: #D5C5B0;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
