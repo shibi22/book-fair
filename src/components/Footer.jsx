@@ -106,7 +106,12 @@ export function Footer() {
 
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/60">
           <p>DYFI Koyambedu Unit • {settings.fair_dates}</p>
-          <p>Offline stall payment only • No online payment gateway</p>
+          <p>
+            Offline stall payment only •{' '}
+            <Link to="/admin/login" className="underline hover:text-[#FFB000]">
+              Organizer Admin
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

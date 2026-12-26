@@ -380,3 +380,64 @@ $$;
 
 grant execute on function public.record_fair_sale(jsonb, numeric) to authenticated;
 grant execute on function public.void_fair_sale(bigint, text) to authenticated;
+
+
+-- ============================================================================
+-- Phase 3: Thirukkural Learning & General Knowledge Quiz Tables
+-- ============================================================================
+
+create table if not exists public.thirukkural_couplets (
+  id bigserial primary key,
+  kural_number integer unique not null,
+  tamil_couplet text not null,
+  plain_meaning_ta text not null,
+  plain_meaning_en text not null,
+  review_status text not null default 'draft_for_review' check (review_status in ('draft_for_review', 'reviewed')),
+  is_published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.thirukkural_couplets enable row level security;
+grant select on public.thirukkural_couplets to anon, authenticated;
+grant insert, update, delete on public.thirukkural_couplets to authenticated;
+
+drop policy if exists "Public reads published couplets" on public.thirukkural_couplets;
+create policy "Public reads published couplets"
+  on public.thirukkural_couplets for select
+  to anon, authenticated
+  using (is_published = true or public.is_fair_admin());
+
+drop policy if exists "Admins manage couplets" on public.thirukkural_couplets;
+create policy "Admins manage couplets"
+  on public.thirukkural_couplets for all
+  to authenticated
+  using (public.is_fair_admin())
+  with check (public.is_fair_admin());
+
+create table if not exists public.quiz_questions (
+  id bigserial primary key,
+  topic text not null check (topic in ('science', 'history', 'geography', 'tamil_literature', 'general')),
+  question text not null,
+  options jsonb not null,
+  correct_index smallint not null check (correct_index >= 0 and correct_index <= 3),
+  explanation text,
+  is_published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.quiz_questions enable row level security;
+grant select on public.quiz_questions to anon, authenticated;
+grant insert, update, delete on public.quiz_questions to authenticated;
+
+drop policy if exists "Public reads published quiz questions" on public.quiz_questions;
+create policy "Public reads published quiz questions"
+  on public.quiz_questions for select
+  to anon, authenticated
+  using (is_published = true or public.is_fair_admin());
+
+drop policy if exists "Admins manage quiz questions" on public.quiz_questions;
+create policy "Admins manage quiz questions"
+  on public.quiz_questions for all
+  to authenticated
+  using (public.is_fair_admin())
+  with check (public.is_fair_admin());

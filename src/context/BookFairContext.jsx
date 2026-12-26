@@ -3,6 +3,9 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   SAMPLE_BOOKS,
   SAMPLE_CATEGORIES,
+  SAMPLE_COUPLETS,
+  SAMPLE_GALLERY,
+  SAMPLE_QUIZ_QUESTIONS,
   SAMPLE_SETTINGS,
 } from '../data/sampleData';
 
@@ -41,6 +44,18 @@ export function BookFairProvider({ children }) {
   const [books, setBooks] = useState([]);
   const [categories, setCategories] = useState(SAMPLE_CATEGORIES);
   const [settings, setSettings] = useState(SAMPLE_SETTINGS);
+  const [couplets, setCouplets] = useState(SAMPLE_COUPLETS);
+  const [quizQuestions, setQuizQuestions] = useState(SAMPLE_QUIZ_QUESTIONS);
+  const [galleryItems, setGalleryItems] = useState(SAMPLE_GALLERY);
+  const [registrations, setRegistrations] = useState([]);
+  const [badges, setBadges] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dyfi_device_badges');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [sales, setSales] = useState([
     {
       id: 5001,
@@ -150,6 +165,24 @@ export function BookFairProvider({ children }) {
         if (active && settingsData) {
           setSettings((prev) => ({ ...prev, ...settingsData }));
         }
+
+        const { data: kuralData } = await supabase
+          .from('thirukkural_couplets')
+          .select('*')
+          .order('kural_number', { ascending: true });
+        if (active && kuralData && kuralData.length > 0) setCouplets(kuralData);
+
+        const { data: quizData } = await supabase
+          .from('quiz_questions')
+          .select('*')
+          .order('id', { ascending: true });
+        if (active && quizData && quizData.length > 0) setQuizQuestions(quizData);
+
+        const { data: galData } = await supabase
+          .from('gallery_items')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (active && galData && galData.length > 0) setGalleryItems(galData);
       } catch (err) {
         console.error('Supabase fetch error, falling back to sample data:', err);
         if (active) {
@@ -366,6 +399,20 @@ export function BookFairProvider({ children }) {
     );
   };
 
+  const unlockBadge = (badgeName) => {
+    setBadges((prev) => {
+      if (prev.includes(badgeName)) return prev;
+      const next = [...prev, badgeName];
+      try {
+        localStorage.setItem('dyfi_device_badges', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      showToast(`Badge unlocked on this device: ${badgeName}!`);
+      return next;
+    });
+  };
+
   const value = {
     books,
     setBooks,
@@ -373,6 +420,16 @@ export function BookFairProvider({ children }) {
     setCategories,
     settings,
     setSettings,
+    couplets,
+    setCouplets,
+    quizQuestions,
+    setQuizQuestions,
+    galleryItems,
+    setGalleryItems,
+    registrations,
+    setRegistrations,
+    badges,
+    unlockBadge,
     sales,
     setSales,
     recordSale,

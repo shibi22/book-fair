@@ -466,6 +466,12 @@ export function HomePage() {
                 >
                   Register for Thirukkural &amp; Quiz
                 </button>
+                <Link
+                  to="/activities"
+                  className="min-h-[48px] px-6 rounded-full border border-white/30 hover:border-[#FFB000] text-[#FFFBF5] font-bold text-sm inline-flex items-center gap-2 transition-colors"
+                >
+                  Try Quiz &amp; Kurals <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
             </div>
 
@@ -579,6 +585,14 @@ export function HomePage() {
                     {tag}
                   </span>
                 ))}
+              </div>
+              <div className="pt-2">
+                <Link
+                  to="/gallery"
+                  className="inline-flex items-center gap-2 text-sm font-bold text-[#C8102E] hover:underline"
+                >
+                  View consented gallery <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
             </div>
           </div>

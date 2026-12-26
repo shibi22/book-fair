@@ -12,8 +12,8 @@ export function Navbar() {
   const navLinks = [
     { to: '/', label: 'Home' },
     { to: '/books', label: 'All Books' },
-    { to: '/#discover', label: 'Discover' },
-    { to: '/#activities', label: 'Activities' },
+    { to: '/activities', label: 'Thirukkural & Quiz' },
+    { to: '/gallery', label: 'Memories' },
   ];
 
   return (

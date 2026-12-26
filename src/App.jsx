@@ -8,6 +8,10 @@ import { Footer } from './components/Footer';
 import { HomePage } from './pages/HomePage';
 
 const BooksPage = lazy(() => import('./pages/BooksPage'));
+const ActivitiesPage = lazy(() => import('./pages/ActivitiesPage'));
+const GalleryPage = lazy(() => import('./pages/GalleryPage'));
+const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 function ToastBanner() {
   const { toast } = useBookFair();
@@ -52,6 +56,10 @@ export function App() {
                 <Routes>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/books" element={<BooksPage />} />
+                  <Route path="/activities" element={<ActivitiesPage />} />
+                  <Route path="/gallery" element={<GalleryPage />} />
+                  <Route path="/admin/login" element={<AdminLoginPage />} />
+                  <Route path="/admin" element={<AdminPage />} />
                   <Route path="*" element={<HomePage />} />
                 </Routes>
               </Suspense>
