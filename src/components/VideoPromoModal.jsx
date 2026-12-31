@@ -107,6 +107,14 @@ export function VideoPromoModal() {
 
             <div className="aspect-video w-full bg-black">
               <video
+                ref={(el) => {
+                  if (!el) return;
+                  el.muted = false;
+                  el.play().catch(() => {
+                    el.muted = true;
+                    el.play().catch(() => {});
+                  });
+                }}
                 src={PROMO_VIDEO_URL}
                 autoPlay
                 controls

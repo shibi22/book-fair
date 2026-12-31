@@ -101,13 +101,13 @@ export function HomePage() {
     };
   }, [userMuted]);
 
-  // Image slides stay 3 seconds; video slides advance via ReactPlayer's onEnded
+  // Image slides stay 2 seconds; video slides advance via onEnded
   useEffect(() => {
     const current = HERO_MEDIA[slideIdx];
     if (current.type !== 'image') return;
     const timer = setTimeout(() => {
       setSlideIdx((prev) => (prev + 1) % HERO_MEDIA.length);
-    }, 3000);
+    }, 2000);
     return () => clearTimeout(timer);
   }, [slideIdx]);
 
@@ -168,6 +168,19 @@ export function HomePage() {
           <div className="absolute inset-0 overflow-hidden pointer-events-none flex items-center justify-center bg-[#1F1A24]">
             <video
               key={activeSlide.id}
+              ref={(el) => {
+                if (!el) return;
+                if (!userMuted) {
+                  el.muted = false;
+                  el.play()
+                    .then(() => setIsMuted(false))
+                    .catch(() => {
+                      el.muted = true;
+                      setIsMuted(true);
+                      el.play().catch(() => {});
+                    });
+                }
+              }}
               src={isDesktop ? activeSlide.desktopSrc : activeSlide.mobileSrc}
               autoPlay
               muted={isMuted}
