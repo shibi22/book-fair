@@ -37,7 +37,7 @@ export function VideoPromoModal() {
 
     // 1. Trigger after 12 seconds on any visitor page (or 2.5s if navigated to another page)
     const navigatedAway = pathname !== firstPathRef.current;
-    const delay = navigatedAway ? 2500 : 12000;
+    const delay = navigatedAway ? 12000 : 12000;
     const timerId = setTimeout(triggerPopup, delay);
 
     // 2. Trigger when user scrolls near the bottom of the page
