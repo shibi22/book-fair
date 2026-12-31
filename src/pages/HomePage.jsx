@@ -17,6 +17,7 @@ import { useBookFair } from '../context/BookFairContext';
 import { HERO_SLIDES } from '../data/sampleData';
 import { BookCard } from '../components/BookCard';
 import { BookDetailModal } from '../components/BookDetailModal';
+import { PersonalizedRecommender } from '../components/PersonalizedRecommender';
 import { RegistrationModal } from '../components/RegistrationModal';
 import {
   ArtsIllustration,
@@ -211,6 +212,11 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* =====================================================================
+          PERSONALIZED BOOK RECOMMENDATION SYSTEM
+      ===================================================================== */}
+      <PersonalizedRecommender onSelectBook={setSelectedBook} />
 
       {/* =====================================================================
           2. DISCOVER YOUR PERFECT BOOK (Class, Category, Language, In Stock)

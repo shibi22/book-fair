@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 export function BookCover({ book, size = 'md' }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const heightClass =
     size === 'sm' ? 'h-36' : size === 'lg' ? 'h-64' : 'h-52';
 
-  if (book.cover_url) {
+  if (book.cover_url && !imgFailed) {
     return (
       <div
         className={`relative w-full ${heightClass} rounded-lg overflow-hidden book-spine-shadow bg-[#F6EFE4]`}
@@ -13,6 +14,7 @@ export function BookCover({ book, size = 'md' }) {
           src={book.cover_url}
           alt={book.name}
           loading="lazy"
+          onError={() => setImgFailed(true)}
           className="w-full h-full object-cover"
         />
       </div>
