@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
@@ -28,8 +28,25 @@ import {
 
 export function HomePage() {
   const { books, categories, settings, loading, usingSampleData } = useBookFair();
+  const { hash } = useLocation();
   const [selectedBook, setSelectedBook] = useState(null);
   const [regTrack, setRegTrack] = useState(null);
+
+  useEffect(() => {
+    if (!hash) return;
+    const id = hash.replace('#', '');
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const raf = requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({
+          behavior: prefersReduced ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [hash]);
 
   // Hero carousel state
   const [slideIdx, setSlideIdx] = useState(0);
@@ -221,7 +238,7 @@ export function HomePage() {
       {/* =====================================================================
           2. DISCOVER YOUR PERFECT BOOK (Class, Category, Language, In Stock)
       ===================================================================== */}
-      <section id="discover" className="py-12 sm:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section id="discover" className="scroll-mt-20 py-12 sm:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#0F7C8C]">
@@ -433,7 +450,7 @@ export function HomePage() {
       {/* =====================================================================
           5. GIFTS & GAMES (Thirukkural, GK Quiz, Competitions, Rewards)
       ===================================================================== */}
-      <section id="activities" className="py-12 bg-[#1F1A24] text-[#FFFBF5]">
+      <section id="activities" className="scroll-mt-20 py-12 bg-[#1F1A24] text-[#FFFBF5]">
         <div id="gifts-games" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-4">
