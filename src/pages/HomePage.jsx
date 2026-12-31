@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import ReactPlayer from 'react-player';
 import {
   ArrowRight,
   Award,
@@ -61,43 +62,13 @@ export function HomePage() {
     return () => clearTimeout(timer);
   }, [hash]);
 
-  // Hero background media state (persistent YT.Player, immediate autoplay, silent sound unlock)
+  // Hero background media state using ReactPlayer
   const [slideIdx, setSlideIdx] = useState(0);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
-  const [isMuted, setIsMuted] = useState(false);
-  const userMutedRef = useRef(false);
-  const gestureUnlockedRef = useRef(false);
-  const ytContainerRef = useRef(null);
-  const ytPlayerRef = useRef(null);
-  const activeSlideRef = useRef(HERO_MEDIA[0]);
-  activeSlideRef.current = HERO_MEDIA[slideIdx];
-
-  // Track first user gesture across the entire page (including during the 3s opening image)
-  useEffect(() => {
-    const markGesture = () => {
-      gestureUnlockedRef.current = true;
-      const p = ytPlayerRef.current;
-      if (p && !userMutedRef.current) {
-        try {
-          p.unMute?.();
-          p.setVolume?.(100);
-          setIsMuted(false);
-        } catch {
-          // ignore
-        }
-      }
-    };
-    window.addEventListener('pointerdown', markGesture, { passive: true });
-    window.addEventListener('touchstart', markGesture, { passive: true });
-    window.addEventListener('keydown', markGesture, { passive: true });
-    return () => {
-      window.removeEventListener('pointerdown', markGesture);
-      window.removeEventListener('touchstart', markGesture);
-      window.removeEventListener('keydown', markGesture);
-    };
-  }, []);
+  const [isMuted, setIsMuted] = useState(true);
+  const [userMuted, setUserMuted] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 768px)');
@@ -107,7 +78,23 @@ export function HomePage() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Image slides stay 3 seconds; video slides wait for YT.PlayerState.ENDED
+  // Automatically unmute on the user's first tap, click, or keypress anywhere
+  useEffect(() => {
+    if (userMuted) return;
+    const unlock = () => {
+      setIsMuted(false);
+    };
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('touchstart', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchstart', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [userMuted]);
+
+  // Image slides stay 3 seconds; video slides advance via ReactPlayer's onEnded
   useEffect(() => {
     const current = HERO_MEDIA[slideIdx];
     if (current.type !== 'image') return;
@@ -117,165 +104,12 @@ export function HomePage() {
     return () => clearTimeout(timer);
   }, [slideIdx]);
 
-  // Preload YouTube IFrame API once and reuse one persistent YT.Player
-  useEffect(() => {
-    const current = HERO_MEDIA[slideIdx];
-    if (current.type !== 'video') {
-      ytPlayerRef.current?.pauseVideo?.();
-      return;
-    }
-
-    const videoId = isDesktop ? current.desktopId : current.mobileId;
-    let cancelled = false;
-
-    const attachAutoUnmuteOnGesture = (player) => {
-      const unlock = () => {
-        if (cancelled || userMutedRef.current) return;
-        try {
-          player.unMute?.();
-          player.setVolume?.(100);
-          player.playVideo?.();
-          setIsMuted(false);
-        } catch {
-          // ignore
-        }
-        window.removeEventListener('pointerdown', unlock);
-        window.removeEventListener('touchstart', unlock);
-        window.removeEventListener('keydown', unlock);
-      };
-      window.addEventListener('pointerdown', unlock, { once: true, passive: true });
-      window.addEventListener('touchstart', unlock, { once: true, passive: true });
-      window.addEventListener('keydown', unlock, { once: true, passive: true });
-    };
-
-    const mountOrLoad = () => {
-      if (cancelled || !ytContainerRef.current || !window.YT?.Player) return;
-
-      // Reuse existing player if already mounted
-      if (ytPlayerRef.current && typeof ytPlayerRef.current.loadVideoById === 'function') {
-        try {
-          if (!userMutedRef.current) {
-            ytPlayerRef.current.unMute();
-            ytPlayerRef.current.setVolume(100);
-            setIsMuted(false);
-          }
-          ytPlayerRef.current.loadVideoById(videoId);
-          return;
-        } catch {
-          // Fall through to recreate if needed
-        }
-      }
-
-      ytContainerRef.current.innerHTML = '';
-      const target = document.createElement('div');
-      ytContainerRef.current.appendChild(target);
-
-      ytPlayerRef.current = new window.YT.Player(target, {
-        videoId,
-        playerVars: {
-          autoplay: 1,
-          mute: 0,
-          controls: 0,
-          rel: 0,
-          playsinline: 1,
-          modestbranding: 1,
-          loop: 0,
-        },
-        events: {
-          onReady: (event) => {
-            if (cancelled) return;
-            try {
-              if (!userMutedRef.current) {
-                event.target.unMute();
-                event.target.setVolume(100);
-                setIsMuted(false);
-              }
-              event.target.playVideo();
-
-              // Only if no user gesture has occurred yet AND playback hasn't started after 1200ms,
-              // fall back to muted autoplay so the video still plays, then auto-unmute on first tap.
-              if (!gestureUnlockedRef.current && !userMutedRef.current) {
-                setTimeout(() => {
-                  if (cancelled || gestureUnlockedRef.current || userMutedRef.current) return;
-                  const state = event.target.getPlayerState?.();
-                  if (state !== 1 && state !== 3) {
-                    event.target.mute();
-                    setIsMuted(true);
-                    event.target.playVideo();
-                    attachAutoUnmuteOnGesture(event.target);
-                  }
-                }, 1200);
-              }
-            } catch {
-              // ignore
-            }
-          },
-          onStateChange: (event) => {
-            // When playing (1), keep sound on if user interacted or didn't mute, and sync UI state
-            if (event.data === 1) {
-              try {
-                if (gestureUnlockedRef.current && !userMutedRef.current) {
-                  event.target.unMute?.();
-                  event.target.setVolume?.(100);
-                  setIsMuted(false);
-                } else {
-                  setIsMuted(Boolean(event.target.isMuted?.()));
-                }
-              } catch {
-                // ignore
-              }
-            }
-            // YT.PlayerState.ENDED === 0 -> advance to next slide only after video ends
-            if (event.data === 0 && activeSlideRef.current.type === 'video') {
-              setSlideIdx((prev) => (prev + 1) % HERO_MEDIA.length);
-            }
-          },
-        },
-      });
-    };
-
-    if (window.YT?.Player) {
-      mountOrLoad();
-    } else {
-      const prevReady = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        if (typeof prevReady === 'function') prevReady();
-        mountOrLoad();
-      };
-      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
-        const tag = document.createElement('script');
-        tag.src = 'https://www.youtube.com/iframe_api';
-        document.body.appendChild(tag);
-      }
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [slideIdx, isDesktop]);
-
-  // Cleanup player only on unmount
-  useEffect(() => {
-    return () => {
-      if (ytPlayerRef.current?.destroy) {
-        ytPlayerRef.current.destroy();
-        ytPlayerRef.current = null;
-      }
-    };
-  }, []);
-
   const toggleHeroSound = () => {
-    const player = ytPlayerRef.current;
-    if (!player) return;
-    if (player.isMuted?.() || isMuted) {
-      userMutedRef.current = false;
-      player.unMute?.();
-      player.setVolume?.(100);
-      player.playVideo?.();
+    if (isMuted) {
+      setUserMuted(false);
       setIsMuted(false);
     } else {
-      userMutedRef.current = true;
-      player.mute?.();
+      setUserMuted(true);
       setIsMuted(true);
     }
   };
@@ -325,9 +159,18 @@ export function HomePage() {
         {/* Active background media */}
         {activeSlide.type === 'video' ? (
           <div className="absolute inset-0 overflow-hidden pointer-events-none flex items-center justify-center bg-[#1F1A24]">
-            <div
-              ref={ytContainerRef}
-              className="w-full h-full [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0"
+            <ReactPlayer
+              src={`https://www.youtube.com/watch?v=${
+                isDesktop ? activeSlide.desktopId : activeSlide.mobileId
+              }`}
+              playing
+              muted={isMuted}
+              volume={1}
+              playsInline
+              controls={false}
+              width="100%"
+              height="100%"
+              onEnded={() => setSlideIdx((prev) => (prev + 1) % HERO_MEDIA.length)}
             />
           </div>
         ) : (
