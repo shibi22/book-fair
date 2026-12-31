@@ -24,9 +24,9 @@ import {
 } from '../components/Illustrations';
 
 const HERO_MEDIA = [
+  { id: 'slider-1', type: 'image', src: '/images/slider-1.png', alt: 'DYFI Book Fair Highlight 1' },
   { id: 'video-1', type: 'video', desktopId: 'Ftum2Ptck0I', mobileId: 'Ftum2Ptck0I' },
   { id: 'video-2', type: 'video', desktopId: 'BuS15yCSN0s', mobileId: 'J17h_QAWE5A' },
-  { id: 'slider-1', type: 'image', src: '/images/slider-1.png', alt: 'DYFI Book Fair Highlight 1' },
   { id: 'slider-2', type: 'image', src: '/images/slider-2.png', alt: 'DYFI Book Fair Highlight 2' },
 ];
 
