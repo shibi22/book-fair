@@ -9,10 +9,6 @@ export function BookCard({ book, onSelect }) {
   const cartItem = cart.find((item) => String(item.id) === String(book.id));
   const quantity = cartItem ? cartItem.quantity : 0;
   const isOutOfStock = book.stock <= 0;
-  const discountPct =
-    book.original_price > book.selling_price
-      ? Math.round(((book.original_price - book.selling_price) / book.original_price) * 100)
-      : 0;
 
   return (
     <motion.article
@@ -43,11 +39,6 @@ export function BookCard({ book, onSelect }) {
           ) : (
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#0F7C8C]/12 text-[#0F7C8C]">
               In Stock ({book.stock})
-            </span>
-          )}
-          {discountPct > 0 && (
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#C8102E] text-[#FFFBF5]">
-              {discountPct}% Off
             </span>
           )}
         </div>

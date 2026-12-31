@@ -93,10 +93,6 @@ export function SalesCalculatorTab({ adminEmail }) {
   const discount = Math.max(0, Math.min(subtotal, Number(extraDiscount) || 0));
   const total = Math.max(0, subtotal - discount);
 
-  const applyPctDiscount = (pct) => {
-    setExtraDiscount(Math.round((subtotal * pct) / 100));
-  };
-
   const handleRecordSale = async () => {
     setError('');
     if (billItems.length === 0) return;
@@ -261,28 +257,15 @@ export function SalesCalculatorTab({ adminEmail }) {
               <label htmlFor="extra-discount" className="text-[#5A5260] text-xs">
                 Extra Discount (₹)
               </label>
-              <div className="flex items-center gap-1.5">
-                {[5, 10].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    disabled={subtotal === 0}
-                    onClick={() => applyPctDiscount(pct)}
-                    className="px-2.5 py-1 rounded-lg border border-[#E8DCCB] bg-[#FFFBF5] text-[11px] font-bold hover:border-[#C8102E] cursor-pointer"
-                  >
-                    {pct}%
-                  </button>
-                ))}
-                <input
-                  id="extra-discount"
-                  type="number"
-                  min="0"
-                  max={subtotal}
-                  value={extraDiscount}
-                  onChange={(e) => setExtraDiscount(e.target.value)}
-                  className="w-20 min-h-[36px] px-2 rounded-lg border border-[#E8DCCB] bg-[#FFFBF5] text-right font-bold text-sm"
-                />
-              </div>
+              <input
+                id="extra-discount"
+                type="number"
+                min="0"
+                max={subtotal}
+                value={extraDiscount}
+                onChange={(e) => setExtraDiscount(e.target.value)}
+                className="w-24 min-h-[36px] px-2.5 rounded-lg border border-[#E8DCCB] bg-[#FFFBF5] text-right font-bold text-sm"
+              />
             </div>
 
             <div className="flex justify-between items-baseline pt-2 border-t border-[#E8DCCB]">
