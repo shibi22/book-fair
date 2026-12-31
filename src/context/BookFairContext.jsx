@@ -57,22 +57,7 @@ export function BookFairProvider({ children }) {
       return [];
     }
   });
-  const [sales, setSales] = useState([
-    {
-      id: 5001,
-      recorded_by_email: 'organizer@dyfi-fair.org',
-      subtotal: 245,
-      extra_discount: 15,
-      total: 230,
-      is_voided: false,
-      void_reason: null,
-      created_at: new Date().toISOString(),
-      items: [
-        { book_id: 101, name: 'திருக்குறள் மாணவர் கதைகள் (Thirukkural Stories for Students)', quantity: 1, unit_price: 95, line_total: 95 },
-        { book_id: 102, name: 'The Night Sky Explorer: A Guide for Young Astronomers', quantity: 1, unit_price: 150, line_total: 150 },
-      ],
-    },
-  ]);
+  const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [usingSampleData, setUsingSampleData] = useState(!isSupabaseConfigured);
@@ -415,6 +400,36 @@ export function BookFairProvider({ children }) {
     });
   };
 
+  const refreshAdminSales = async () => {
+    if (!supabase) return;
+    try {
+      const { data: salesRows, error: sErr } = await supabase
+        .from('sales')
+        .select('*, sale_items(*)')
+        .order('created_at', { ascending: false });
+      if (sErr) throw sErr;
+      if (salesRows) {
+        setSales(
+          salesRows.map((s) => ({
+            ...s,
+            items: (s.sale_items || []).map((si) => {
+              const matchedBook = books.find((b) => String(b.id) === String(si.book_id));
+              return {
+                book_id: si.book_id,
+                name: matchedBook?.name || `Book #${si.book_id}`,
+                quantity: si.quantity,
+                unit_price: Number(si.unit_price),
+                line_total: Number(si.line_total),
+              };
+            }),
+          }))
+        );
+      }
+    } catch (err) {
+      console.warn('Could not fetch admin sales:', err);
+    }
+  };
+
   const value = {
     books,
     setBooks,
@@ -434,6 +449,7 @@ export function BookFairProvider({ children }) {
     unlockBadge,
     sales,
     setSales,
+    refreshAdminSales,
     recordSale,
     voidSale,
     loading,

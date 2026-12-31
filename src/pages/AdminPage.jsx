@@ -41,6 +41,7 @@ export function AdminPage() {
     categories,
     setCategories,
     sales,
+    refreshAdminSales,
     settings,
     setSettings,
     showToast,
@@ -81,6 +82,7 @@ export function AdminPage() {
       }
       setAdminEmail(session.user?.email || 'admin');
       setAuthChecked(true);
+      refreshAdminSales();
     }
     verify();
   }, [navigate]);
