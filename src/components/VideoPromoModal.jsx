@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import ReactPlayer from 'react-player';
 import { Sparkles, X } from 'lucide-react';
 
-const PROMO_VIDEO_URL = 'https://www.youtube.com/watch?v=7OcQ-IYP9so';
+const PROMO_VIDEO_URL =
+  'https://zbrfzmxvofzkmfdtwrsw.supabase.co/storage/v1/object/public/fair-videos/gemini_generated_video_237c30ea.mp4';
 const SESSION_KEY = 'dyfi_promo_video_seen';
 
 export function VideoPromoModal() {
@@ -106,13 +106,12 @@ export function VideoPromoModal() {
             </div>
 
             <div className="aspect-video w-full bg-black">
-              <ReactPlayer
+              <video
                 src={PROMO_VIDEO_URL}
-                playing
+                autoPlay
                 controls
                 playsInline
-                width="100%"
-                height="100%"
+                className="w-full h-full object-contain"
                 onEnded={() => setOpen(false)}
               />
             </div>

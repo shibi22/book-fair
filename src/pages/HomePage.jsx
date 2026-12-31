@@ -26,7 +26,14 @@ import {
 
 const HERO_MEDIA = [
   { id: 'slider-1', type: 'image', src: '/images/slider-1.png', alt: 'DYFI Book Fair Highlight 1' },
-  { id: 'video-1', type: 'video', desktopId: 'Ftum2Ptck0I', mobileId: 'Ftum2Ptck0I' },
+  {
+    id: 'video-1',
+    type: 'mp4',
+    desktopSrc:
+      'https://zbrfzmxvofzkmfdtwrsw.supabase.co/storage/v1/object/public/fair-videos/gemini_generated_video_78732038.mp4',
+    mobileSrc:
+      'https://zbrfzmxvofzkmfdtwrsw.supabase.co/storage/v1/object/public/fair-videos/gemini_generated_video_78732038.mp4',
+  },
   { id: 'video-2', type: 'video', desktopId: 'BuS15yCSN0s', mobileId: 'J17h_QAWE5A' },
   { id: 'slider-2', type: 'image', src: '/images/slider-2.png', alt: 'DYFI Book Fair Highlight 2' },
 ];
@@ -157,7 +164,19 @@ export function HomePage() {
         />
 
         {/* Active background media */}
-        {activeSlide.type === 'video' ? (
+        {activeSlide.type === 'mp4' ? (
+          <div className="absolute inset-0 overflow-hidden pointer-events-none flex items-center justify-center bg-[#1F1A24]">
+            <video
+              key={activeSlide.id}
+              src={isDesktop ? activeSlide.desktopSrc : activeSlide.mobileSrc}
+              autoPlay
+              muted={isMuted}
+              playsInline
+              className="w-full h-full object-contain"
+              onEnded={() => setSlideIdx((prev) => (prev + 1) % HERO_MEDIA.length)}
+            />
+          </div>
+        ) : activeSlide.type === 'video' ? (
           <div className="absolute inset-0 overflow-hidden pointer-events-none flex items-center justify-center bg-[#1F1A24]">
             <ReactPlayer
               src={`https://www.youtube.com/watch?v=${
@@ -181,8 +200,8 @@ export function HomePage() {
           />
         )}
 
-        {/* Sound toggle when video slide is active */}
-        {activeSlide.type === 'video' && (
+        {/* Sound toggle when any video slide is active */}
+        {(activeSlide.type === 'video' || activeSlide.type === 'mp4') && (
           <button
             type="button"
             onClick={toggleHeroSound}
