@@ -68,10 +68,36 @@ export function HomePage() {
   );
   const [isMuted, setIsMuted] = useState(false);
   const userMutedRef = useRef(false);
+  const gestureUnlockedRef = useRef(false);
   const ytContainerRef = useRef(null);
   const ytPlayerRef = useRef(null);
   const activeSlideRef = useRef(HERO_MEDIA[0]);
   activeSlideRef.current = HERO_MEDIA[slideIdx];
+
+  // Track first user gesture across the entire page (including during the 3s opening image)
+  useEffect(() => {
+    const markGesture = () => {
+      gestureUnlockedRef.current = true;
+      const p = ytPlayerRef.current;
+      if (p && !userMutedRef.current) {
+        try {
+          p.unMute?.();
+          p.setVolume?.(100);
+          setIsMuted(false);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('pointerdown', markGesture, { passive: true });
+    window.addEventListener('touchstart', markGesture, { passive: true });
+    window.addEventListener('keydown', markGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', markGesture);
+      window.removeEventListener('touchstart', markGesture);
+      window.removeEventListener('keydown', markGesture);
+    };
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 768px)');
@@ -159,28 +185,46 @@ export function HomePage() {
           onReady: (event) => {
             if (cancelled) return;
             try {
-              event.target.unMute();
-              event.target.setVolume(100);
+              if (!userMutedRef.current) {
+                event.target.unMute();
+                event.target.setVolume(100);
+                setIsMuted(false);
+              }
               event.target.playVideo();
-              setIsMuted(false);
 
-              // If browser engine blocks unmuted autoplay on initial load, start muted so video
-              // always plays immediately, then unmute automatically on first touch/click/key.
-              setTimeout(() => {
-                if (cancelled) return;
-                const state = event.target.getPlayerState?.();
-                if (state !== 1 && state !== 3) {
-                  event.target.mute();
-                  setIsMuted(true);
-                  event.target.playVideo();
-                  attachAutoUnmuteOnGesture(event.target);
-                }
-              }, 450);
+              // Only if no user gesture has occurred yet AND playback hasn't started after 1200ms,
+              // fall back to muted autoplay so the video still plays, then auto-unmute on first tap.
+              if (!gestureUnlockedRef.current && !userMutedRef.current) {
+                setTimeout(() => {
+                  if (cancelled || gestureUnlockedRef.current || userMutedRef.current) return;
+                  const state = event.target.getPlayerState?.();
+                  if (state !== 1 && state !== 3) {
+                    event.target.mute();
+                    setIsMuted(true);
+                    event.target.playVideo();
+                    attachAutoUnmuteOnGesture(event.target);
+                  }
+                }, 1200);
+              }
             } catch {
               // ignore
             }
           },
           onStateChange: (event) => {
+            // When playing (1), keep sound on if user interacted or didn't mute, and sync UI state
+            if (event.data === 1) {
+              try {
+                if (gestureUnlockedRef.current && !userMutedRef.current) {
+                  event.target.unMute?.();
+                  event.target.setVolume?.(100);
+                  setIsMuted(false);
+                } else {
+                  setIsMuted(Boolean(event.target.isMuted?.()));
+                }
+              } catch {
+                // ignore
+              }
+            }
             // YT.PlayerState.ENDED === 0 -> advance to next slide only after video ends
             if (event.data === 0 && activeSlideRef.current.type === 'video') {
               setSlideIdx((prev) => (prev + 1) % HERO_MEDIA.length);
