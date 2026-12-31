@@ -36,16 +36,25 @@ export function HomePage() {
     if (!hash) return;
     const id = hash.replace('#', '');
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const raf = requestAnimationFrame(() => {
+
+    const scrollToTarget = () => {
       const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({
-          behavior: prefersReduced ? 'auto' : 'smooth',
-          block: 'start',
-        });
-      }
-    });
-    return () => cancelAnimationFrame(raf);
+      if (!el) return;
+      const headerEl = document.querySelector('header');
+      const offset = (headerEl ? headerEl.getBoundingClientRect().height : 72) + 12;
+      const targetY = Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset);
+      window.scrollTo({
+        top: targetY,
+        behavior: prefersReduced ? 'auto' : 'smooth',
+      });
+    };
+
+    // Wait briefly so mobile stacked layout and lazy/async content settle first
+    const timer = setTimeout(() => {
+      requestAnimationFrame(scrollToTarget);
+    }, 180);
+
+    return () => clearTimeout(timer);
   }, [hash]);
 
   // Hero carousel state
