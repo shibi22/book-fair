@@ -5,6 +5,7 @@ import { BookFairProvider, useBookFair } from './context/BookFairContext';
 import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
+import { VideoPromoModal } from './components/VideoPromoModal';
 import { HomePage } from './pages/HomePage';
 import { BooksPage } from './pages/BooksPage';
 
@@ -100,6 +101,7 @@ export function App() {
             </div>
             <Footer />
             <CartDrawer />
+            <VideoPromoModal />
             <ToastBanner />
           </div>
         </BrowserRouter>
