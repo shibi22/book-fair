@@ -1,20 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
 import {
   ArrowRight,
   Award,
   BookOpen,
-  Calendar,
   ChevronLeft,
   ChevronRight,
-  MapPin,
   Palette,
   Sparkles,
   Trophy,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useBookFair } from '../context/BookFairContext';
-import { HERO_SLIDES } from '../data/sampleData';
 import { BookCard } from '../components/BookCard';
 import { BookDetailModal } from '../components/BookDetailModal';
 import { PersonalizedRecommender } from '../components/PersonalizedRecommender';
@@ -22,9 +20,15 @@ import { RegistrationModal } from '../components/RegistrationModal';
 import {
   ArtsIllustration,
   GamesIllustration,
-  ReadingIllustration,
   SportsIllustration,
 } from '../components/Illustrations';
+
+const HERO_MEDIA = [
+  { id: 'video-1', type: 'video', desktopId: 'Ftum2Ptck0I', mobileId: 'Ftum2Ptck0I' },
+  { id: 'video-2', type: 'video', desktopId: 'BuS15yCSN0s', mobileId: 'J17h_QAWE5A' },
+  { id: 'slider-1', type: 'image', src: '/images/slider-1.png', alt: 'DYFI Book Fair Highlight 1' },
+  { id: 'slider-2', type: 'image', src: '/images/slider-2.png', alt: 'DYFI Book Fair Highlight 2' },
+];
 
 export function HomePage() {
   const { books, categories, settings, loading, usingSampleData } = useBookFair();
@@ -57,14 +61,180 @@ export function HomePage() {
     return () => clearTimeout(timer);
   }, [hash]);
 
-  // Hero carousel state
+  // Hero background media state (persistent YT.Player, immediate autoplay, silent sound unlock)
   const [slideIdx, setSlideIdx] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [isMuted, setIsMuted] = useState(false);
+  const userMutedRef = useRef(false);
+  const ytContainerRef = useRef(null);
+  const ytPlayerRef = useRef(null);
+  const activeSlideRef = useRef(HERO_MEDIA[0]);
+  activeSlideRef.current = HERO_MEDIA[slideIdx];
+
   useEffect(() => {
-    const id = setInterval(() => {
-      setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 5500);
-    return () => clearInterval(id);
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
+
+  // Image slides stay 3 seconds; video slides wait for YT.PlayerState.ENDED
+  useEffect(() => {
+    const current = HERO_MEDIA[slideIdx];
+    if (current.type !== 'image') return;
+    const timer = setTimeout(() => {
+      setSlideIdx((prev) => (prev + 1) % HERO_MEDIA.length);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [slideIdx]);
+
+  // Preload YouTube IFrame API once and reuse one persistent YT.Player
+  useEffect(() => {
+    const current = HERO_MEDIA[slideIdx];
+    if (current.type !== 'video') {
+      ytPlayerRef.current?.pauseVideo?.();
+      return;
+    }
+
+    const videoId = isDesktop ? current.desktopId : current.mobileId;
+    let cancelled = false;
+
+    const attachAutoUnmuteOnGesture = (player) => {
+      const unlock = () => {
+        if (cancelled || userMutedRef.current) return;
+        try {
+          player.unMute?.();
+          player.setVolume?.(100);
+          player.playVideo?.();
+          setIsMuted(false);
+        } catch {
+          // ignore
+        }
+        window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('touchstart', unlock);
+        window.removeEventListener('keydown', unlock);
+      };
+      window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+      window.addEventListener('touchstart', unlock, { once: true, passive: true });
+      window.addEventListener('keydown', unlock, { once: true, passive: true });
+    };
+
+    const mountOrLoad = () => {
+      if (cancelled || !ytContainerRef.current || !window.YT?.Player) return;
+
+      // Reuse existing player if already mounted
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.loadVideoById === 'function') {
+        try {
+          if (!userMutedRef.current) {
+            ytPlayerRef.current.unMute();
+            ytPlayerRef.current.setVolume(100);
+            setIsMuted(false);
+          }
+          ytPlayerRef.current.loadVideoById(videoId);
+          return;
+        } catch {
+          // Fall through to recreate if needed
+        }
+      }
+
+      ytContainerRef.current.innerHTML = '';
+      const target = document.createElement('div');
+      ytContainerRef.current.appendChild(target);
+
+      ytPlayerRef.current = new window.YT.Player(target, {
+        videoId,
+        playerVars: {
+          autoplay: 1,
+          mute: 0,
+          controls: 0,
+          rel: 0,
+          playsinline: 1,
+          modestbranding: 1,
+          loop: 0,
+        },
+        events: {
+          onReady: (event) => {
+            if (cancelled) return;
+            try {
+              event.target.unMute();
+              event.target.setVolume(100);
+              event.target.playVideo();
+              setIsMuted(false);
+
+              // If browser engine blocks unmuted autoplay on initial load, start muted so video
+              // always plays immediately, then unmute automatically on first touch/click/key.
+              setTimeout(() => {
+                if (cancelled) return;
+                const state = event.target.getPlayerState?.();
+                if (state !== 1 && state !== 3) {
+                  event.target.mute();
+                  setIsMuted(true);
+                  event.target.playVideo();
+                  attachAutoUnmuteOnGesture(event.target);
+                }
+              }, 450);
+            } catch {
+              // ignore
+            }
+          },
+          onStateChange: (event) => {
+            // YT.PlayerState.ENDED === 0 -> advance to next slide only after video ends
+            if (event.data === 0 && activeSlideRef.current.type === 'video') {
+              setSlideIdx((prev) => (prev + 1) % HERO_MEDIA.length);
+            }
+          },
+        },
+      });
+    };
+
+    if (window.YT?.Player) {
+      mountOrLoad();
+    } else {
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prevReady === 'function') prevReady();
+        mountOrLoad();
+      };
+      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.body.appendChild(tag);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slideIdx, isDesktop]);
+
+  // Cleanup player only on unmount
+  useEffect(() => {
+    return () => {
+      if (ytPlayerRef.current?.destroy) {
+        ytPlayerRef.current.destroy();
+        ytPlayerRef.current = null;
+      }
+    };
+  }, []);
+
+  const toggleHeroSound = () => {
+    const player = ytPlayerRef.current;
+    if (!player) return;
+    if (player.isMuted?.() || isMuted) {
+      userMutedRef.current = false;
+      player.unMute?.();
+      player.setVolume?.(100);
+      player.playVideo?.();
+      setIsMuted(false);
+    } else {
+      userMutedRef.current = true;
+      player.mute?.();
+      setIsMuted(true);
+    }
+  };
 
   // Section 2: Discover Your Perfect Book filters
   const [filterClass, setFilterClass] = useState('all');
@@ -92,149 +262,118 @@ export function HomePage() {
       .slice(0, 8);
   }, [books]);
 
-  // Shelf spines for interactive hero shelf
-  const shelfBooks = useMemo(() => books.slice(0, 7), [books]);
-
-  const activeSlide = HERO_SLIDES[slideIdx];
+  const activeSlide = HERO_MEDIA[slideIdx];
 
   return (
     <main>
       {/* =====================================================================
-          1. HERO — Interactive Bookshelf + Carousel + Tamil-first Headline
+          1. HERO — Background Video (Desktop >=768px / Mobile <768px) & Sliders + 2 CTAs
       ===================================================================== */}
-      <section className="relative overflow-hidden border-b border-[#E8DCCB] bg-gradient-to-br from-[#FFFBF5] via-[#FFF5E6] to-[#F6EFE4]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            {/* Left Editorial Column */}
-            <div className="lg:col-span-7 space-y-5">
-              <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#C8102E]/10 border border-[#C8102E]/20 text-[#8F0A20] text-xs font-bold">
-                <Calendar className="w-3.5 h-3.5" />
-                <span>{settings.fair_dates}</span>
-                <span aria-hidden="true">•</span>
-                <MapPin className="w-3.5 h-3.5" />
-                <span>Koyambedu, Chennai</span>
-              </div>
+      <section className="relative overflow-hidden w-full aspect-[9/16] max-h-[82vh] md:aspect-video md:max-h-[85vh] flex items-end justify-center border-b border-[#E8DCCB] bg-[#1F1A24]">
+        {/* Fallback poster image underneath */}
+        <img
+          src="/images/slider-1.png"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-contain"
+        />
 
-              <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl text-[#1F1A24] leading-[1.1]">
-                <span className="block text-[#C8102E]">படிப்போம், வளர்வோம்.</span>
-                <span className="block mt-2 text-2xl sm:text-3xl lg:text-4xl font-bold text-[#1F1A24]">
-                  Discover the joy of reading. Explore the world of possibilities.
-                </span>
-              </h1>
+        {/* Active background media */}
+        {activeSlide.type === 'video' ? (
+          <div className="absolute inset-0 overflow-hidden pointer-events-none flex items-center justify-center bg-[#1F1A24]">
+            <div
+              ref={ytContainerRef}
+              className="w-full h-full [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0"
+            />
+          </div>
+        ) : (
+          <img
+            src={activeSlide.src}
+            alt={activeSlide.alt}
+            className="absolute inset-0 w-full h-full object-contain bg-[#1F1A24] transition-opacity duration-500"
+          />
+        )}
 
-              <p className="text-base sm:text-lg text-[#5A5260] max-w-xl leading-relaxed">
-                Year 2 of DYFI&apos;s community book festival for students in classes 5 to 8 — affordable Tamil &amp; English books, Thirukkural, quizzes, arts, and sports.
-              </p>
+        {/* Sound toggle when video slide is active */}
+        {activeSlide.type === 'video' && (
+          <button
+            type="button"
+            onClick={toggleHeroSound}
+            aria-label={isMuted ? 'Unmute background video' : 'Mute background video'}
+            className="absolute top-4 right-4 z-20 inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full bg-[#1F1A24]/75 hover:bg-[#1F1A24] text-white text-xs font-bold backdrop-blur-xs border border-white/20 cursor-pointer"
+          >
+            {isMuted ? (
+              <>
+                <VolumeX className="w-4 h-4 text-[#FFB000]" />
+                <span>Tap for Sound</span>
+              </>
+            ) : (
+              <>
+                <Volume2 className="w-4 h-4 text-[#FFB000]" />
+                <span>Sound On</span>
+              </>
+            )}
+          </button>
+        )}
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link
-                  to="/books"
-                  className="min-h-[48px] px-6 rounded-full bg-[#C8102E] hover:bg-[#8F0A20] text-[#FFFBF5] font-bold text-sm sm:text-base inline-flex items-center gap-2 shadow-md transition-colors"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  Explore books
-                </Link>
-                <a
-                  href="#activities"
-                  className="min-h-[48px] px-6 rounded-full bg-[#FFB000] hover:bg-[#e59e00] text-[#1F1A24] font-bold text-sm sm:text-base inline-flex items-center gap-2 shadow-sm transition-colors"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  Participate in activities
-                </a>
-              </div>
+        {/* Dark gradient scrim for button legibility */}
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-[#1F1A24]/85 via-[#1F1A24]/25 to-[#1F1A24]/20 pointer-events-none"
+          aria-hidden="true"
+        />
 
-              {/* Interactive Bookshelf Strip */}
-              <div className="pt-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#5A5260] mb-2.5">
-                  Interactive Bookshelf — Tap a spine to preview
-                </p>
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.45 }}
-                  className="flex items-end gap-2 sm:gap-2.5 p-3.5 rounded-2xl bg-[#1F1A24] border-b-8 border-[#8F0A20] overflow-x-auto shelf-scroll"
-                >
-                  {shelfBooks.map((book, idx) => (
-                    <motion.button
-                      key={book.id}
-                      type="button"
-                      whileHover={{ y: -8 }}
-                      transition={{ duration: 0.18 }}
-                      onClick={() => setSelectedBook(book)}
-                      title={book.name}
-                      className="shrink-0 w-11 sm:w-12 rounded-t-md book-spine-shadow text-[#FFFBF5] p-1.5 flex flex-col justify-between items-center cursor-pointer"
-                      style={{
-                        height: `${104 + (idx % 3) * 14}px`,
-                        backgroundColor: book.spine_color || '#C8102E',
-                      }}
-                    >
-                      <span className="w-2 h-2 rounded-full bg-[#FFB000]" />
-                      <span
-                        className="text-[10px] font-bold leading-tight line-clamp-3 text-center [writing-mode:vertical-rl] rotate-180 max-h-[76px] overflow-hidden"
-                      >
-                        {book.name}
-                      </span>
-                      <span className="text-[9px] font-bold opacity-80">
-                        ₹{book.selling_price}
-                      </span>
-                    </motion.button>
-                  ))}
-                </motion.div>
-              </div>
+        {/* Foreground: Only the two requested buttons */}
+        <div className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-10 sm:pb-14 flex flex-col items-center justify-end gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <Link
+              to="/books"
+              className="min-h-[48px] px-6 rounded-full bg-[#C8102E] hover:bg-[#8F0A20] text-[#FFFBF5] font-bold text-sm sm:text-base inline-flex items-center gap-2 shadow-md transition-colors"
+            >
+              <BookOpen className="w-4 h-4" />
+              Explore books
+            </Link>
+            <a
+              href="#activities"
+              className="min-h-[48px] px-6 rounded-full bg-[#FFB000] hover:bg-[#e59e00] text-[#1F1A24] font-bold text-sm sm:text-base inline-flex items-center gap-2 shadow-sm transition-colors"
+            >
+              <Sparkles className="w-4 h-4" />
+              Participate in activities
+            </a>
+          </div>
+
+          {/* Subtle slider switcher */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setSlideIdx((prev) => (prev - 1 + HERO_MEDIA.length) % HERO_MEDIA.length)
+              }
+              aria-label="Previous background slide"
+              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/30 text-white backdrop-blur-xs flex items-center justify-center cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-1.5">
+              {HERO_MEDIA.map((m, idx) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setSlideIdx(idx)}
+                  aria-label={`Show slide ${idx + 1}`}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    idx === slideIdx ? 'w-6 bg-[#FFB000]' : 'w-2 bg-white/50'
+                  }`}
+                />
+              ))}
             </div>
-
-            {/* Right Carousel Column */}
-            <div className="lg:col-span-5">
-              <div className="relative rounded-3xl overflow-hidden border-2 border-[#1F1A24] bg-[#FFFFFF] shadow-xl">
-                <div className="aspect-[4/3] w-full relative bg-[#F6EFE4] flex items-center justify-center">
-                  {activeSlide.type === 'photo' ? (
-                    <img
-                      src={activeSlide.image}
-                      alt={activeSlide.caption}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : activeSlide.variant === 'reading' ? (
-                    <ReadingIllustration className="w-full h-full p-4" />
-                  ) : (
-                    <ArtsIllustration className="w-full h-full p-4" />
-                  )}
-
-                  <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#1F1A24]/85 text-[#FFB000] text-xs font-bold">
-                    {activeSlide.tag}
-                  </span>
-                </div>
-
-                <div className="p-4 bg-white border-t border-[#E8DCCB] flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold text-[#1F1A24] line-clamp-2">
-                    {activeSlide.caption}
-                  </p>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSlideIdx(
-                          (prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length
-                        )
-                      }
-                      aria-label="Previous highlight"
-                      className="w-9 h-9 rounded-full border border-[#E8DCCB] hover:bg-[#F6EFE4] flex items-center justify-center cursor-pointer"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length)
-                      }
-                      aria-label="Next highlight"
-                      className="w-9 h-9 rounded-full border border-[#E8DCCB] hover:bg-[#F6EFE4] flex items-center justify-center cursor-pointer"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSlideIdx((prev) => (prev + 1) % HERO_MEDIA.length)}
+              aria-label="Next background slide"
+              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/30 text-white backdrop-blur-xs flex items-center justify-center cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </section>
